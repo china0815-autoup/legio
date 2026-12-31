@@ -108,6 +108,9 @@
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 16px; border-radius: 14px; background: var(--blue-soft); }
   .seg button { min-height: 48px; border: 0; border-radius: 11px; background: transparent; color: var(--blue); font: inherit; font-weight: 700; cursor: pointer; }
   .seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+  .week-nav { margin: 4px 0 12px; }
+  .week-nav button { background: #fff; }
+  .week-nav button:disabled { background: transparent; opacity: .45; cursor: default; }
   .joint { list-style: none; margin: 0; padding: 0; }
   .joint li { display: flex; align-items: flex-start; gap: 12px; }
   .joint-no { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 700; display: grid; place-items: center; }
@@ -427,6 +430,7 @@
     week: null,       // apiWeek 결과
     tab: 'home',
     secDate: null,    // 간부 주회 화면에서 보고 있는 날짜
+    weekDate: '',     // '이번 주 보고' 에서 보고 있는 지난 주회 날짜 ('' = 이번 주)
     editing: null,    // 고치는 중인 보고 행
     nav: 0,           // 메뉴를 옮길 때마다 하나씩
     turn: 0,          // 화면을 새로 부를 때마다 하나씩
@@ -930,6 +934,7 @@
       histSet({ tab: tab }, tab !== 'home' && S.tab === 'home' ? 'push' : 'replace');
     }
     S.noticeView = 'notice';   // 이 메뉴는 늘 공지·일정부터 열린다
+    S.weekDate = '';           // 이번 주 보고는 늘 이번 주부터 열린다
     S.tab = tab; S.editing = null; S.nav = (S.nav || 0) + 1; closePageNow = closePrayerNow = null;
     idle();
     renderTabs();
@@ -1732,18 +1737,25 @@
   }
 
   function showWeek() {
-    show('apiWeek', [], function (w) {
+    show('apiWeek', [S.weekDate || undefined], function (w) {
       S.week = w = withEdits(w);
+      var past = !!w.이번주회 && w.meetingDate < w.이번주회;
       var myId = S.auth.memberId;
       function line(w) {
         return md(w.meetingDate) + '(' + dayName(w.meetingDate) + ') 주회 · ' +
           w.summary.rows.filter(function (r) { return r.보고함; }).length + '명 보고 · 묵주 합계 ' + w.summary.묵주합계 + '단';
       }
-      $app.innerHTML = '<h1>이번 주 보고</h1><p class="hint" id="weekLine">' + line(w) + '</p>' +
+      $app.innerHTML = '<h1>' + (past ? '지난 주회 보고' : '이번 주 보고') + '</h1>' +
+        '<div class="seg week-nav no-print"><button type="button" id="weekPrev"' + (w.지난주회 ? '' : ' disabled') + '>← 지난주</button>' +
+        '<button type="button" id="weekNext"' + (w.다음주회 ? '' : ' disabled') + '>다음 주 →</button></div>' +
+        '<p class="hint" id="weekLine">' + line(w) + '</p>' +
         (w.locked ? '<p class="card">주회가 끝나서 수정할 수 없어요. 수정할 것이 있으면 4간부에게 말해 주세요.</p>' : '') +
         '<div class="card" id="list"></div>';
       drawReports(w, function (id) { return id === myId && !w.locked; }, myId, showWeek,
         function (w2) { document.getElementById('weekLine').textContent = line(w2); });
+      function move(date) { S.weekDate = date === w.이번주회 ? '' : date; showWeek(); }
+      document.getElementById('weekPrev').onclick = function () { move(w.지난주회); };
+      document.getElementById('weekNext').onclick = function () { move(w.다음주회); };
     });
   }
 
